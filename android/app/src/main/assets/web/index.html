@@ -1,0 +1,8 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<body style="background:#111;color:#eee;font:20px system-ui;padding:40px">
+hello <span id="n"></span>
+<script>
+  document.getElementById("n").textContent =
+    "(native: " + new URLSearchParams(location.search).get("native") + ")";
+</script>
