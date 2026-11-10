@@ -198,14 +198,20 @@ class MobileSearcher:
     def search_batch(self, queries, franchise=None):
         return self.decide(self.candidates(queries, franchise))
 
-    def identify(self, text, none_below=None):
-        """What the app shows for one transcript: app.format_result, read from the exported files."""
+    def identify(self, text, none_below=None, min_words=None):
+        """What the app shows for one transcript: app.format_result, read from the exported files.
+        Fewer than min_words words is never a match: Whisper invents a word or two ("you", "Bye!")
+        on music and noise, and the calibrator was only fitted on queries of 10+ words."""
         from app import quote_around
-        if not bi.norm(text):
+        words = bi.norm(text)
+        if not words:
             return {"status": "silence", "transcript": text.strip(), "candidates": []}
         r = self.search_batch([text])[0]
+        policy = self.cfg.get("policy", {})
         if none_below is None:
-            none_below = self.cfg.get("policy", {}).get("none_below", 0.05)
+            none_below = policy.get("none_below", 0.05)
+        if min_words is None:
+            min_words = policy.get("min_words", 0)
         p = float(np.clip(r["confidence"], 0, 1))
         if r["answer"] == bi.NO_MATCH and p < none_below:
             return {"status": "none", "transcript": text, "confidence": p, "candidates": []}
@@ -218,7 +224,7 @@ class MobileSearcher:
             cands.append({**info, "confidence": round(p * vote / first, 4),
                           "quote": quote_around(self.r.chunk_text(cid), text),
                           "position": round(float(self.r.meta["pos"][cid]), 4)})
-        status = "match" if r["answer"] != bi.NO_MATCH else "unsure"
+        status = "match" if r["answer"] != bi.NO_MATCH and len(words) >= min_words else "unsure"
         return {"status": status, "transcript": text, "confidence": p, "candidates": cands}
 
 

@@ -1,0 +1,274 @@
+{
+ "split": "dev",
+ "config": "configs/mobile.json",
+ "index": "models-bge-small-marvel-ft-v2__30-15_60-30",
+ "search": {
+  "k": 20,
+  "scoring": "exp",
+  "temperature": 0.005,
+  "confidence": "calibrated",
+  "threshold": 0.17908960441992558,
+  "hybrid": true,
+  "dense_depth": 50,
+  "bm25_depth": 50,
+  "rrf_k": 60,
+  "bm25_k1": 1.5,
+  "bm25_b": 0.75,
+  "bm25_epsilon": 0.25,
+  "rerank": false,
+  "rerank_model": "BAAI/bge-reranker-base",
+  "rerank_depth": 20,
+  "rerank_max_length": 128,
+  "background": false,
+  "calibrator": {
+   "features": [
+    "bm25_per_word",
+    "len_mid",
+    "len_short",
+    "log_words",
+    "margin",
+    "n_titles",
+    "overlap2",
+    "share",
+    "sim_gap",
+    "sim_z",
+    "top_score",
+    "top_sim"
+   ],
+   "mean": [
+    3.282695622200305,
+    0.33541666666666664,
+    0.33166666666666667,
+    2.8980709346876785,
+    0.5086272906748722,
+    0.6356458333333327,
+    0.5989077640055293,
+    0.6361139442665661,
+    0.275861436453151,
+    4.656775999982952,
+    0.03102246555778876,
+    0.619143524998799
+   ],
+   "scale": [
+    1.1959920461790718,
+    0.4721359204012698,
+    0.4708119474169172,
+    0.603792154335181,
+    0.3087847170312292,
+    0.15882117790232264,
+    0.3525139398761091,
+    0.24124746963319865,
+    0.19120623886465127,
+    2.7075702964165886,
+    0.003901624993724846,
+    0.19983476993254534
+   ],
+   "coef": [
+    0.657661270702842,
+    -1.4631174404823954,
+    -1.779348883907419,
+    -1.583927896496357,
+    2.6073597238037287,
+    0.013560859311474792,
+    2.55217033982047,
+    -0.8161790131211358,
+    -0.4587898047285595,
+    1.554681776050294,
+    0.06941644598405208,
+    0.38777976011551
+   ],
+   "intercept": 2.5128934475720217
+  },
+  "threshold_by_length": {
+   "short": 0.251159237938955,
+   "mid": 0.15736472243425267,
+   "long": 0.1274614918162419
+  }
+ },
+ "seconds": 119.63477635383606,
+ "metrics": {
+  "overall": {
+   "n": 1800,
+   "top1": 0.9433333333333334,
+   "top5": 0.9933333333333333,
+   "mrr": 0.9685941558441558
+  },
+  "by_length_noise": {
+   "10w_clean": {
+    "n": 300,
+    "top1": 0.9733333333333334,
+    "top5": 1.0,
+    "mrr": 0.9858333333333333
+   },
+   "10w_noisy": {
+    "n": 300,
+    "top1": 0.8333333333333334,
+    "top5": 0.96,
+    "mrr": 0.899064935064935
+   },
+   "20w_clean": {
+    "n": 300,
+    "top1": 0.9533333333333334,
+    "top5": 1.0,
+    "mrr": 0.9766666666666667
+   },
+   "20w_noisy": {
+    "n": 300,
+    "top1": 0.9566666666666667,
+    "top5": 1.0,
+    "mrr": 0.9783333333333334
+   },
+   "40w_clean": {
+    "n": 300,
+    "top1": 0.9733333333333334,
+    "top5": 1.0,
+    "mrr": 0.9866666666666667
+   },
+   "40w_noisy": {
+    "n": 300,
+    "top1": 0.97,
+    "top5": 1.0,
+    "mrr": 0.985
+   }
+  },
+  "by_length": {
+   "10w": {
+    "n": 600,
+    "top1": 0.9033333333333333,
+    "top5": 0.98,
+    "mrr": 0.9424491341991341
+   },
+   "20w": {
+    "n": 600,
+    "top1": 0.955,
+    "top5": 1.0,
+    "mrr": 0.9775
+   },
+   "40w": {
+    "n": 600,
+    "top1": 0.9716666666666667,
+    "top5": 1.0,
+    "mrr": 0.9858333333333333
+   }
+  },
+  "clean": {
+   "n": 900,
+   "top1": 0.9666666666666667,
+   "top5": 1.0,
+   "mrr": 0.9830555555555556
+  },
+  "noisy": {
+   "n": 900,
+   "top1": 0.92,
+   "top5": 0.9866666666666667,
+   "mrr": 0.954132756132756
+  },
+  "neg_rejection": 0.97,
+  "pos_false_reject": 0.026111111111111113,
+  "top1_raw": 0.9461111111111111,
+  "neg_false_accept": 0.030000000000000027,
+  "score": 0.905
+ },
+ "worst_titles": [
+  {
+   "true_title": "Daredevil (2015) S01E06",
+   "n": 2,
+   "top1": 0.0
+  },
+  {
+   "true_title": "Iron Fist (2017) S01E09",
+   "n": 2,
+   "top1": 0.0
+  },
+  {
+   "true_title": "Jessica Jones (2015) S03E11",
+   "n": 2,
+   "top1": 0.0
+  },
+  {
+   "true_title": "Spider Man (1978) S01E17",
+   "n": 2,
+   "top1": 0.0
+  },
+  {
+   "true_title": "The Incredible Hulk (1977) S02E20",
+   "n": 2,
+   "top1": 0.0
+  },
+  {
+   "true_title": "Ultimate Spider Man (2012) S02E20",
+   "n": 2,
+   "top1": 0.0
+  },
+  {
+   "true_title": "Ultimate Spider Man (2012) S02E25",
+   "n": 2,
+   "top1": 0.0
+  },
+  {
+   "true_title": "Ultimate Spider Man (2012) S02E26",
+   "n": 2,
+   "top1": 0.0
+  },
+  {
+   "true_title": "Ultimate Spider Man (2012) S03E05",
+   "n": 2,
+   "top1": 0.0
+  },
+  {
+   "true_title": "Ultimate Spider Man (2012) S03E14",
+   "n": 2,
+   "top1": 0.0
+  },
+  {
+   "true_title": "Ultimate Spider Man (2012) S03E18",
+   "n": 2,
+   "top1": 0.0
+  },
+  {
+   "true_title": "Ultimate Spider Man (2012) S03E22",
+   "n": 2,
+   "top1": 0.0
+  },
+  {
+   "true_title": "X Men The Animated Series (1992) S02E08",
+   "n": 2,
+   "top1": 0.0
+  },
+  {
+   "true_title": "Your Friendly Neighborhood Spider Man (2025) S01E03",
+   "n": 2,
+   "top1": 0.0
+  },
+  {
+   "true_title": "Your Friendly Neighborhood Spider Man (2025) S01E06",
+   "n": 2,
+   "top1": 0.0
+  },
+  {
+   "true_title": "Your Friendly Neighborhood Spider Man (2025) S01E07",
+   "n": 2,
+   "top1": 0.0
+  },
+  {
+   "true_title": "Daredevil Born Again (2025) S01E04",
+   "n": 4,
+   "top1": 0.25
+  },
+  {
+   "true_title": "Daredevil Born Again (2025) S02E01",
+   "n": 4,
+   "top1": 0.25
+  },
+  {
+   "true_title": "Agatha All Along (2024) S01E02",
+   "n": 4,
+   "top1": 0.5
+  },
+  {
+   "true_title": "The Incredible Hulk (1977) S02E02",
+   "n": 4,
+   "top1": 0.5
+  }
+ ]
+}

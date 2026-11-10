@@ -132,6 +132,21 @@ def test_identify_returns_the_desktop_result_shape(sim):
 
 
 @needs_assets
+@pytest.mark.parametrize("text", ["you", "the", "We'll rally some?", "thank you", "Bye!"])
+def test_identify_few_words_is_never_a_match(sim, text):
+    """Whisper invents 1-3 words on music and noise; the calibrator never saw inputs that short."""
+    r = sim.identify(text)
+    assert r["status"] == "unsure" and r["candidates"]
+
+
+@needs_assets
+def test_identify_word_floor_comes_from_the_policy(sim, cfg):
+    assert cfg["policy"]["min_words"] == 5
+    assert sim.identify("I am inevitable", min_words=1)["status"] == "match"
+    assert sim.identify("I am inevitable")["status"] == "unsure"
+
+
+@needs_assets
 def test_identify_nothing_heard_is_silence(sim):
     assert sim.identify("") == {"status": "silence", "transcript": "", "candidates": []}
     assert sim.identify(" ... ")["status"] == "silence"
