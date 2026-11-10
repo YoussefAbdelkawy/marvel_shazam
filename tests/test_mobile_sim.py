@@ -75,8 +75,8 @@ def test_candidates_have_the_desktop_shape(sim):
 
 @needs_assets
 def test_known_quote_finds_its_movie(sim):
-    r = sim.search_batch(["I love you three thousand dad I love you tons"])[0]
-    assert "Endgame" in r["ranking"][0][0]
+    r = sim.search_batch(["Dormammu I have come to bargain"])[0]
+    assert r["answer"] == "Doctor Strange (2016)"
 
 
 @needs_assets
@@ -122,11 +122,11 @@ def test_should_answer(window, res, policy, want):
 
 @needs_assets
 def test_identify_returns_the_desktop_result_shape(sim):
-    r = sim.identify("I love you three thousand dad I love you tons")
+    r = sim.identify("Dormammu I have come to bargain")
     assert r["status"] == "match" and 0 < r["confidence"] <= 1
     c = r["candidates"][0]
     assert set(c) == {"label", "title", "year", "episode", "kind", "confidence", "quote", "position"}
-    assert "Endgame" in c["title"] and c["kind"] == "movie" and "three thousand" in c["quote"].lower()
+    assert "Doctor Strange" in c["title"] and c["kind"] == "movie" and "bargain" in c["quote"].lower()
     assert len(r["candidates"]) <= 3
     assert all(a["confidence"] >= b["confidence"] for a, b in zip(r["candidates"], r["candidates"][1:]))
 

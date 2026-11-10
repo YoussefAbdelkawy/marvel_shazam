@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 import build_index as bi
+from conftest import ROOT
 
 S = {"bm25_k1": 1.5, "bm25_b": 0.75, "bm25_epsilon": 0.25}
 TEXTS = ["i am iron man", "i can do this all day", "we are groot", "iron man and groot",
@@ -147,6 +148,35 @@ def test_manifest_lists_every_file_with_hash(tmp_path):
     assert m["files"] == {"dense/scales.f32": {"size": 3, "sha256": hashlib.sha256(b"abc").hexdigest()}}
     assert m["n_chunks"] == 5 and len(m["git_commit"]) == 40
     assert json.loads((tmp_path / "manifest.json").read_text()) == m
+
+
+def test_manifest_skips_the_dev_only_fp32_model(tmp_path):
+    """model.fp32.onnx is kept for tests and run B but never ships (build.gradle ignores it too)."""
+    from export_android import write_manifest
+    (tmp_path / "embed").mkdir()
+    (tmp_path / "embed" / "model.fp32.onnx").write_bytes(b"big")
+    (tmp_path / "embed" / "model.int8.onnx").write_bytes(b"small")
+    assert set(write_manifest(tmp_path, n_chunks=1)["files"]) == {"embed/model.int8.onnx"}
+
+
+def test_gradle_keeps_the_fp32_model_out_of_the_apk():
+    gradle = (ROOT / "android" / "app" / "build.gradle.kts").read_text()
+    assert "model.fp32.onnx" in gradle and "ignoreAssetsPattern" in gradle
+
+
+def test_whisper_step_ships_exactly_the_chosen_model(tmp_path, monkeypatch):
+    import asr_eval
+    from export_android import export_whisper
+    src = tmp_path / "models"
+    src.mkdir()
+    (src / "ggml-base.en-q8_0.bin").write_bytes(b"base")
+    monkeypatch.setattr(asr_eval, "fetch_whisper", lambda name: src / f"ggml-{name}.bin")
+    out = tmp_path / "assets"
+    (out / "asr").mkdir(parents=True)
+    (out / "asr" / "tiny.en-q8_0.bin").write_bytes(b"old choice")
+    p = export_whisper("base.en-q8_0", out)
+    assert p == out / "asr" / "base.en-q8_0.bin" and p.read_bytes() == b"base"
+    assert [f.name for f in (out / "asr").iterdir()] == ["base.en-q8_0.bin"]
 
 
 def test_manifest_refuses_oversized_export(tmp_path):

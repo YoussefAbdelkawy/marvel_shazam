@@ -157,6 +157,18 @@ class MobileSearcher:
                 "dense_std": float(d_sims.std()),
                 "bm25_top": float(bm[b_ids[0]]) if len(b_ids) else 0.0}
 
+    def trace(self, query):
+        """Everything the phone computes for one query, step by step (for the golden files)."""
+        qv = self.embedder.encode([query])[0]
+        dense = self.vecs @ (qv * self.scales)
+        d_ids = top_ids(dense, max(self.STATS_DEPTH, self.s["dense_depth"]))
+        bm = self.r.bm25_scores(query)
+        b_ids = top_ids(bm, self.s["bm25_depth"], positive_only=True)
+        cand = self._one(query, dense)
+        return {"vec": qv, "dense_ids": d_ids, "dense_scores": dense[d_ids], "bm25_ids": b_ids,
+                "bm25_scores": bm[b_ids], "cand": cand, "decision": self.decide([cand])[0],
+                "shown": self.identify(query)}
+
     def features(self, cand, ranking, best, best_sim, votes_total):
         """build_index.Searcher.features, with the chunk text read from the exported files."""
         top = ranking[0][0]

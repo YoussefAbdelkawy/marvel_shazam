@@ -48,6 +48,8 @@ android {
     // Large index/model files are memory-mapped straight from the APK, so they must not be compressed.
     androidResources {
         noCompress += listOf("i8", "bin", "f32", "u32", "onnx")
+        // dev-only: the unquantised embedder stays on disk for tests, never in the APK
+        ignoreAssetsPatterns += listOf("!model.fp32.onnx")
     }
 
     compileOptions {

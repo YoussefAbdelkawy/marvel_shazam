@@ -18,6 +18,7 @@ import build_index as bi
 ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / "android" / "app" / "src" / "main" / "assets"
 MAX_TOKENS = 128          # queries and 30/60-word chunks fit; longer text is truncated
+WHISPER_MODEL = "base.en-q8_0"            # chosen in Task 7 (RESULTS_MOBILE.md)
 STEPS = ["onnx", "vectors", "bm25", "chunks", "config", "whisper", "golden", "manifest"]
 
 
@@ -226,6 +227,22 @@ def export_chunks(df, docs, cfg, out_dir):
     return {"chunks": len(df), "labels": len(infos), "docs": doc_id}
 
 
+# ------------------------------------------------------------------ speech model
+def export_whisper(name, out_dir):
+    """Copy the chosen (SHA-checked) whisper.cpp model to asr/<name>.bin; drop any other choice."""
+    import shutil
+    import asr_eval
+    src = asr_eval.fetch_whisper(name)
+    asr = Path(out_dir) / "asr"
+    asr.mkdir(parents=True, exist_ok=True)
+    for old in asr.glob("*.bin"):
+        if old.name != f"{name}.bin":
+            old.unlink()
+    dst = asr / f"{name}.bin"
+    shutil.copyfile(src, dst)
+    return dst
+
+
 # ------------------------------------------------------------------ config + manifest
 def write_search_config(cfg, out_dir, n_chunks):
     s = cfg["search"]
@@ -239,6 +256,9 @@ def write_search_config(cfg, out_dir, n_chunks):
     return sc
 
 
+DEV_ONLY = {"model.fp32.onnx"}          # kept for tests / run B; build.gradle.kts keeps it out of the APK
+
+
 def write_manifest(out_dir, n_chunks, max_bytes=430_000_000):
     """Size + SHA-256 of every exported file. web/ (the UI) and golden/ are not part of it."""
     import hashlib, subprocess
@@ -246,7 +266,8 @@ def write_manifest(out_dir, n_chunks, max_bytes=430_000_000):
     files = {}
     for p in sorted(out.rglob("*")):
         rel = p.relative_to(out).as_posix()
-        if p.is_file() and rel != "manifest.json" and rel.split("/")[0] not in ("web", "golden"):
+        if (p.is_file() and rel != "manifest.json" and p.name not in DEV_ONLY
+                and rel.split("/")[0] not in ("web", "golden")):
             h = hashlib.sha256()
             with open(p, "rb") as f:
                 for block in iter(lambda: f.read(1 << 22), b""):
@@ -263,6 +284,101 @@ def write_manifest(out_dir, n_chunks, max_bytes=430_000_000):
     return m
 
 
+# ------------------------------------------------------------------ golden files (parity tests)
+EDGE_CASES = ["", " ", "...", "S.H.I.E.L.D.", "s.h.i.e.l.d. agent #2: report", "don’t", "don't",
+              "“Avengers,” he said — “assemble.”", "café", "café naïve résumé", "I'm Groot!!! 3000",
+              "I love you 3000", "Mr. Stark, I don't feel so good", "1978 Spider-Man S01E02",
+              "Wakanda forever 🙅🏿‍♂️", "ÆØÅ æøå ß", "tab\tseparated\nnew line", "x" * 300,
+              "a-b_c/d\\e", "Ultron's", "rock'n'roll", "''quoted''", "100% sure", "U.S.A.",
+              "ВЕНОМ venom", "日本語のテキスト", "e-mail me at stark@industries", "#2", "♪ la la ♪"]
+
+
+def golden_strings(n=2000, seed=0):
+    """Edge cases, one very long string, then dev queries (clean and noisy), all distinct."""
+    import pandas as pd
+    q = pd.read_parquet(ROOT / "eval" / "dev.parquet")
+    long_text = " ".join(q["query"].head(60))
+    out = list(dict.fromkeys(EDGE_CASES + [long_text]))
+    for t in q["query"].sample(frac=1.0, random_state=seed):
+        if len(out) >= n:
+            break
+        if t not in out:
+            out.append(t)
+    return out[:n]
+
+
+def golden_tokenizer(strings, vocab_dir):
+    from tokenizers import BertWordPieceTokenizer
+    tok = BertWordPieceTokenizer(str(Path(vocab_dir) / "vocab.txt"), lowercase=True)
+    tok.enable_truncation(MAX_TOKENS)
+    return [{"text": s, "ids": e.ids} for s, e in zip(strings, tok.encode_batch(strings))]
+
+
+def golden_norm(strings):
+    return [{"text": s, "tokens": bi.norm(s)} for s in strings]
+
+
+def golden_queries(n, seed=0):
+    """40 % clean Marvel, 40 % noisy Marvel, 20 % non-Marvel dev queries."""
+    import pandas as pd
+    q = pd.read_parquet(ROOT / "eval" / "dev.parquet")
+    n_neg = n // 5
+    n_clean = (n - n_neg) // 2
+    parts = [q[~q.is_negative & ~q.noisy].sample(n_clean, random_state=seed),
+             q[~q.is_negative & q.noisy].sample(n - n_neg - n_clean, random_state=seed),
+             q[q.is_negative].sample(n_neg, random_state=seed)]
+    return pd.concat(parts)["query"].tolist()
+
+
+def write_golden(sim, out_dir, n_strings=2000, n_queries=500, n_scoring=50):
+    """tokenizer.json, norm.json, queries.json, scoring.json (+ search_config.json) for the
+    Kotlin tests. scoring.json carries the full retrieval lists and chunk metadata, so fusion,
+    voting, features and the calibrator can be tested on the JVM without any model or index."""
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    dump = lambda name, obj: (out / name).write_text(json.dumps(obj, ensure_ascii=False),
+                                                     encoding="utf-8")
+    strings = golden_strings(n_strings)
+    dump("tokenizer.json", golden_tokenizer(strings, sim.r.dir / "embed"))
+    dump("norm.json", golden_norm(strings))
+    feats = sim.s["calibrator"]["features"]
+    pairs = lambda ids, sc: [[int(i), float(x)] for i, x in zip(ids, sc)]
+    queries, scoring = [], []
+    for i, text in enumerate(golden_queries(n_queries)):
+        t = sim.trace(text)
+        c, d, shown = t["cand"], t["decision"], t["shown"]
+        queries.append({
+            "query": text, "norm": bi.norm(text),
+            "vec8": [float(x) for x in t["vec"][:8]], "vec_norm": float(np.linalg.norm(t["vec"])),
+            "dense_top10": pairs(t["dense_ids"][:10], t["dense_scores"][:10]),
+            "bm25_top10": pairs(t["bm25_ids"][:10], t["bm25_scores"][:10]),
+            "fused20": [[int(a), float(b), float(s)] for a, b, s in zip(c["cid"], c["score"], c["sim"])],
+            "features": {f: float(d["conf"][f]) for f in feats},
+            "p": float(d["confidence"]), "answer": d["answer"],
+            "ranking": [[lab, float(v)] for lab, v in d["ranking"]],
+            "status": shown["status"], "top3": [x["label"] for x in shown["candidates"]],
+            "top3_confidence": [x["confidence"] for x in shown["candidates"]],
+            "quote": shown["candidates"][0]["quote"] if shown["candidates"] else ""})
+        if i < n_scoring:
+            best_cid = d["best"][d["ranking"][0][0]][1]
+            meta = sim.r.meta
+            scoring.append({
+                "query": text,
+                "dense_top100": pairs(t["dense_ids"], t["dense_scores"]),
+                "bm25_top50": pairs(t["bm25_ids"], t["bm25_scores"]),
+                "dense_mean": c["dense_mean"], "dense_std": c["dense_std"], "bm25_top": c["bm25_top"],
+                "chunks": {str(int(x)): {"label": int(meta["label"][x]), "w": float(meta["w"][x]),
+                                         "text": sim.r.chunk_text(int(x))} for x in c["cid"]},
+                "labels": {str(int(meta["label"][x])): sim.r.label(int(x)) for x in c["cid"]},
+                "fused20": queries[-1]["fused20"], "best_text": sim.r.chunk_text(best_cid),
+                "ranking": queries[-1]["ranking"], "features": queries[-1]["features"],
+                "p": queries[-1]["p"], "answer": d["answer"], "quote": queries[-1]["quote"]})
+    dump("queries.json", queries)
+    dump("scoring.json", scoring)
+    (out / "search_config.json").write_text((sim.r.dir / "search_config.json").read_text())
+    return {"strings": len(strings), "queries": len(queries), "scoring": len(scoring)}
+
+
 # ------------------------------------------------------------------ main
 def main():
     import pandas as pd
@@ -272,6 +388,7 @@ def main():
     ap.add_argument("--steps", default=",".join(STEPS))
     ap.add_argument("--embedder", default="model.int8.onnx",
                     help="file in embed/ used for the index and on the phone (fallback: model.fp32.onnx)")
+    ap.add_argument("--whisper", default=WHISPER_MODEL, help="whisper.cpp model (asr_eval.WHISPER key)")
     a = ap.parse_args()
     cfg = bi.load_config(a.config)
     out = Path(a.out)
@@ -300,6 +417,18 @@ def main():
     if "config" in steps:
         write_search_config(cfg, out, len(df))
         print("config: search_config.json")
+    if "whisper" in steps:
+        p = export_whisper(a.whisper, out)
+        print(f"whisper: {p.relative_to(out).as_posix()}  {p.stat().st_size / 1e6:.0f} MB")
+    if "golden" in steps:
+        from mobile_sim import MobileSearcher
+        parity = ROOT / "android" / "app" / "src" / "parity" / "assets" / "golden"
+        info = write_golden(MobileSearcher(cfg, out), parity)
+        jvm = ROOT / "android" / "app" / "src" / "test" / "resources" / "golden"
+        jvm.mkdir(parents=True, exist_ok=True)
+        for f in ("tokenizer.json", "norm.json", "scoring.json", "search_config.json"):
+            (jvm / f).write_bytes((parity / f).read_bytes())
+        print(f"golden: {info}")
     if "manifest" in steps:
         m = write_manifest(out, len(df))
         print(f"manifest: {len(m['files'])} files, {m['total_bytes'] / 1e6:.0f} MB")
