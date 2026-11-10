@@ -98,3 +98,40 @@ def test_all_unknown_words_fall_back_to_dense_only(sim):
     assert c["bm25_top"] == 0.0 and len(c["cid"]) == 20
     r = sim.decide([c])[0]
     assert np.isfinite(r["confidence"])
+
+
+# ---------------------------------------------------------------- listening policy + result shape
+ALWAYS_2 = {"window_s": 5.0, "max_windows": 3, "decide_at": 2, "early_accept": None, "none_below": 0.05}
+EARLY = {**ALWAYS_2, "early_accept": 0.95}
+match = lambda p: {"status": "match", "confidence": p}
+
+
+@pytest.mark.parametrize("window,res,policy,want", [
+    (1, match(0.99), ALWAYS_2, False),          # no early answer when early_accept is off
+    (2, match(0.60), ALWAYS_2, True),
+    (2, {"status": "unsure", "confidence": 0.1}, ALWAYS_2, False),
+    (2, {"status": "silence"}, ALWAYS_2, False),
+    (3, {"status": "none", "confidence": 0.01}, ALWAYS_2, True),      # last window always answers
+    (1, match(0.96), EARLY, True),
+    (1, match(0.94), EARLY, False),
+])
+def test_should_answer(window, res, policy, want):
+    from mobile_sim import should_answer
+    assert should_answer(window, res, policy) is want
+
+
+@needs_assets
+def test_identify_returns_the_desktop_result_shape(sim):
+    r = sim.identify("I love you three thousand dad I love you tons")
+    assert r["status"] == "match" and 0 < r["confidence"] <= 1
+    c = r["candidates"][0]
+    assert set(c) == {"label", "title", "year", "episode", "kind", "confidence", "quote", "position"}
+    assert "Endgame" in c["title"] and c["kind"] == "movie" and "three thousand" in c["quote"].lower()
+    assert len(r["candidates"]) <= 3
+    assert all(a["confidence"] >= b["confidence"] for a, b in zip(r["candidates"], r["candidates"][1:]))
+
+
+@needs_assets
+def test_identify_nothing_heard_is_silence(sim):
+    assert sim.identify("") == {"status": "silence", "transcript": "", "candidates": []}
+    assert sim.identify(" ... ")["status"] == "silence"

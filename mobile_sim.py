@@ -185,3 +185,37 @@ class MobileSearcher:
 
     def search_batch(self, queries, franchise=None):
         return self.decide(self.candidates(queries, franchise))
+
+    def identify(self, text, none_below=None):
+        """What the app shows for one transcript: app.format_result, read from the exported files."""
+        from app import quote_around
+        if not bi.norm(text):
+            return {"status": "silence", "transcript": text.strip(), "candidates": []}
+        r = self.search_batch([text])[0]
+        if none_below is None:
+            none_below = self.cfg.get("policy", {}).get("none_below", 0.05)
+        p = float(np.clip(r["confidence"], 0, 1))
+        if r["answer"] == bi.NO_MATCH and p < none_below:
+            return {"status": "none", "transcript": text, "confidence": p, "candidates": []}
+        top = r["ranking"][:3]
+        first = top[0][1] or 1.0
+        cands = []
+        for label, vote in top:
+            cid = r["best"][label][1]
+            info = self.r.labels[int(self.r.meta["label"][cid])]
+            cands.append({**info, "confidence": round(p * vote / first, 4),
+                          "quote": quote_around(self.r.chunk_text(cid), text),
+                          "position": round(float(self.r.meta["pos"][cid]), 4)})
+        status = "match" if r["answer"] != bi.NO_MATCH else "unsure"
+        return {"status": status, "transcript": text, "confidence": p, "candidates": cands}
+
+
+def should_answer(window, res, policy):
+    """Listening policy (app.Session._run): answer now, or keep listening for another window?"""
+    is_match = res.get("status") == "match"
+    early = policy.get("early_accept")
+    if window >= policy["max_windows"]:
+        return True
+    if is_match and window >= policy["decide_at"]:
+        return True
+    return bool(is_match and early is not None and res.get("confidence", 0.0) >= early)
