@@ -8,7 +8,7 @@ Output goes to android/app/src/main/assets/ (git-ignored: it contains subtitle t
 mobile_sim.py reads exactly these files, so the accuracy measured in Python is the accuracy
 of what the phone gets. All multi-byte numbers are little-endian. See docs/ANDROID_SPEC.md.
 """
-import argparse, json
+import argparse, json, time
 from pathlib import Path
 
 import numpy as np
@@ -94,20 +94,215 @@ class OnnxEmbedder:
         return bi.normalize(out)
 
 
+# ------------------------------------------------------------------ dense vectors
+def embed_chunks(df, emb, cache_dir, batch_size=64, save_every=20000):
+    """Embeds every chunk with the phone's model. Cached per text_hash and saved as it goes,
+    so an interrupted run (about an hour on the laptop) continues where it stopped."""
+    cache_dir = Path(cache_dir)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    vec_p, key_p = cache_dir / "vectors.npy", cache_dir / "keys.npy"
+    if vec_p.exists():
+        vecs, keys = np.load(vec_p), np.load(key_p, allow_pickle=False).astype(str)
+    else:
+        vecs, keys = np.zeros((0, 384), np.float32), np.array([], dtype=str)
+    pos = {k: i for i, k in enumerate(keys)}
+    text_of = dict(zip(df["text_hash"], df["text"]))
+    todo = sorted(set(text_of) - pos.keys())
+    print(f"vectors: {len(pos)} cached, {len(todo)} to embed", flush=True)
+    t0 = time.time()
+    for a in range(0, len(todo), save_every):
+        part = todo[a:a + save_every]
+        vecs = np.vstack([vecs, emb.encode([text_of[h] for h in part], batch_size)])
+        keys = np.concatenate([keys, np.array(part)])
+        np.save(vec_p, vecs)
+        np.save(key_p, keys)
+        done = a + len(part)
+        print(f"  {done}/{len(todo)}  {time.time() - t0:.0f}s  "
+              f"(about {(time.time() - t0) / done * (len(todo) - done) / 60:.0f} min left)", flush=True)
+    pos = {k: i for i, k in enumerate(keys)}
+    return bi.normalize(vecs[[pos[h] for h in df["text_hash"]]])
+
+
+def quantize_vectors(v):
+    """float32 [N, D] -> (int8 [N, D], float32 scales [D]); v[i, d] is about q[i, d] * scales[d]."""
+    scales = (np.abs(v).max(0) / 127.0).astype(np.float32)
+    scales[scales == 0] = 1.0
+    q = np.clip(np.rint(v / scales), -127, 127).astype(np.int8)
+    return q, scales
+
+
+def export_vectors(v, out_dir):
+    out = Path(out_dir) / "dense"
+    out.mkdir(parents=True, exist_ok=True)
+    q, scales = quantize_vectors(v)
+    q.tofile(out / "vectors.i8")
+    scales.astype("<f4").tofile(out / "scales.f32")
+    return q, scales
+
+
+# ------------------------------------------------------------------ BM25
+POSTING = np.dtype([("id", "<u4"), ("w", "<f2")])       # 6 bytes, sorted by chunk id within a term
+
+
+def export_bm25(texts, s, out_dir):
+    """The desktop BM25Index, stored per term as (chunk_id, weight) postings. The weight already
+    holds idf, tf saturation and length normalisation; it is rounded to float16 here, once."""
+    out = Path(out_dir) / "bm25"
+    out.mkdir(parents=True, exist_ok=True)
+    bm = bi.BM25Index(texts, s["bm25_k1"], s["bm25_b"], s["bm25_epsilon"])
+    w = bm.weights_t.tocsr()                             # terms x chunks
+    w.sort_indices()
+    rec = np.zeros(w.nnz, POSTING)
+    rec["id"], rec["w"] = w.indices, w.data
+    rec.tofile(out / "postings.bin")
+    w.indptr.astype("<u4").tofile(out / "offsets.u32")
+    vocab = {t: int(i) for t, i in bm.vec.vocabulary_.items()}
+    (out / "vocab.json").write_text(json.dumps(vocab, ensure_ascii=False), encoding="utf-8")
+    return {"terms": len(vocab), "postings": int(w.nnz)}
+
+
+# ------------------------------------------------------------------ chunk metadata + text
+META = np.dtype([("label", "<u2"), ("w", "<f4"), ("type", "u1"), ("pos", "<f2"),
+                 ("doc", "<u2"), ("start", "<u4"), ("n", "<u2")])            # 17 bytes
+TEXT_INDEX = np.dtype([("offset", "<u8"), ("clen", "<u4"), ("rawlen", "<u4")])
+
+
+def chunk_spans(doc, cfg):
+    """(start, end) word spans of one document, in the order build_index.make_chunks emits rows."""
+    words = doc["text"].split()
+    seen, spans = set(), []
+    for size, stride in cfg["scales"]:
+        for a, b in bi.chunk_words(words, size, stride, cfg["min_chunk_words"]):
+            key = " ".join(bi.norm(" ".join(words[a:b])))
+            if key not in seen:
+                seen.add(key)
+                spans.append((a, b))
+    return words, spans
+
+
+def export_chunks(df, docs, cfg, out_dir):
+    """meta.bin (one 17-byte record per chunk), labels.json, and each document's words stored
+    once (text.bin, raw DEFLATE per document). A chunk's text is words[start : start + n]."""
+    import zlib
+    from app import split_label
+    out = Path(out_dir) / "chunks"
+    out.mkdir(parents=True, exist_ok=True)
+    stale = SystemExit("subtitle files no longer match the index: rebuild it first "
+                       "(python build_index.py build), then export again")
+    meta = np.zeros(len(df), META)
+    texts, files = df["text"].to_numpy(), df["source_file"].to_numpy()
+    blobs, index, row, doc_id = [], [], 0, 0
+    for d in docs:
+        words, spans = chunk_spans(d, cfg)
+        if not spans:
+            continue
+        for a, b in spans:
+            if row >= len(df) or files[row] != d["source_file"] or texts[row] != " ".join(words[a:b]):
+                raise stale
+            meta["doc"][row], meta["start"][row], meta["n"][row] = doc_id, a, b - a
+            row += 1
+        raw = " ".join(words).encode("utf-8")
+        z = zlib.compressobj(9, zlib.DEFLATED, -15)
+        blob = z.compress(raw) + z.flush()
+        index.append((sum(map(len, blobs)), len(blob), len(raw)))
+        blobs.append(blob)
+        doc_id += 1
+    if row != len(df):
+        raise stale
+    labels = [bi.title_label(t, s, e) for t, s, e in zip(df["title"], df["season"], df["episode"])]
+    ids, infos = {}, []
+    for lab, kind in zip(labels, df["type"]):
+        if lab not in ids:
+            ids[lab] = len(ids)
+            infos.append({**split_label(lab), "label": lab, "kind": kind})
+    meta["label"] = [ids[lab] for lab in labels]
+    meta["w"] = df["vote_weight"].to_numpy()
+    meta["type"] = (df["type"] != "movie").to_numpy()
+    meta["pos"] = df["position"].to_numpy()
+    meta.tofile(out / "meta.bin")
+    (out / "labels.json").write_text(json.dumps(infos, ensure_ascii=False), encoding="utf-8")
+    (out / "text.bin").write_bytes(b"".join(blobs))
+    np.array(index, TEXT_INDEX).tofile(out / "text_index.bin")
+    return {"chunks": len(df), "labels": len(infos), "docs": doc_id}
+
+
+# ------------------------------------------------------------------ config + manifest
+def write_search_config(cfg, out_dir, n_chunks):
+    s = cfg["search"]
+    sc = {"n_chunks": int(n_chunks), "dim": 384, "max_tokens": MAX_TOKENS,
+          "k": s["k"], "dense_depth": s["dense_depth"], "bm25_depth": s["bm25_depth"],
+          "dense_stats_depth": 100, "rrf_k": s["rrf_k"], "scoring": s["scoring"],
+          "temperature": s["temperature"], "calibrator": s["calibrator"],
+          "threshold": s["threshold"], "threshold_by_length": s["threshold_by_length"],
+          "buckets": {name: n for n, name in bi.LENGTH_BUCKETS[:2]}, "policy": cfg["policy"]}
+    (Path(out_dir) / "search_config.json").write_text(json.dumps(sc, indent=1, default=float))
+    return sc
+
+
+def write_manifest(out_dir, n_chunks, max_bytes=430_000_000):
+    """Size + SHA-256 of every exported file. web/ (the UI) and golden/ are not part of it."""
+    import hashlib, subprocess
+    out = Path(out_dir)
+    files = {}
+    for p in sorted(out.rglob("*")):
+        rel = p.relative_to(out).as_posix()
+        if p.is_file() and rel != "manifest.json" and rel.split("/")[0] not in ("web", "golden"):
+            h = hashlib.sha256()
+            with open(p, "rb") as f:
+                for block in iter(lambda: f.read(1 << 22), b""):
+                    h.update(block)
+            files[rel] = {"size": p.stat().st_size, "sha256": h.hexdigest()}
+    total = sum(f["size"] for f in files.values())
+    if total > max_bytes:
+        raise SystemExit(f"export too large: {total / 1e6:.0f} MB > {max_bytes / 1e6:.0f} MB")
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
+                            text=True).stdout.strip()
+    m = {"git_commit": commit, "created": time.strftime("%Y-%m-%d %H:%M:%S"),
+         "n_chunks": int(n_chunks), "total_bytes": total, "files": files}
+    (out / "manifest.json").write_text(json.dumps(m, indent=1))
+    return m
+
+
 # ------------------------------------------------------------------ main
 def main():
+    import pandas as pd
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=str(ROOT / "configs" / "mobile.json"))
     ap.add_argument("--out", default=str(ASSETS))
     ap.add_argument("--steps", default=",".join(STEPS))
+    ap.add_argument("--embedder", default="model.int8.onnx",
+                    help="file in embed/ used for the index and on the phone (fallback: model.fp32.onnx)")
     a = ap.parse_args()
     cfg = bi.load_config(a.config)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     steps = a.steps.split(",")
+    df = pd.read_parquet(bi.index_dir(cfg) / "chunks.parquet")
+    print(f"index: {len(df)} chunks from {df['source_file'].nunique()} files")
     if "onnx" in steps:
         p = export_onnx(cfg["model"], out)
-        print(f"onnx: {p}  {p.stat().st_size / 1e6:.1f} MB")
+        print(f"onnx: {p.name}  {p.stat().st_size / 1e6:.1f} MB")
+    if "vectors" in steps:
+        emb = OnnxEmbedder(out / "embed" / a.embedder, out / "embed")
+        cache = ROOT / cfg["work_dir"] / "embeddings" / f"mobile-{Path(a.embedder).stem}"
+        v = embed_chunks(df, emb, cache)
+        export_vectors(v, out)
+        np.save(cache / "aligned.fp32.npy", v)            # run B (unquantised vectors) reads this
+        print(f"vectors: {v.shape} -> dense/vectors.i8  {v.size / 1e6:.0f} MB")
+    if "bm25" in steps:
+        info = export_bm25(df["text"].tolist(), cfg["search"], out)
+        print(f"bm25: {info}  {(out / 'bm25' / 'postings.bin').stat().st_size / 1e6:.0f} MB")
+    if "chunks" in steps:
+        docs, _, _ = bi.load_docs(cfg, verbose=False)
+        excl = set(cfg.get("exclude_files") or [])
+        info = export_chunks(df, [d for d in docs if d["source_file"] not in excl], cfg, out)
+        print(f"chunks: {info}")
+    if "config" in steps:
+        write_search_config(cfg, out, len(df))
+        print("config: search_config.json")
+    if "manifest" in steps:
+        m = write_manifest(out, len(df))
+        print(f"manifest: {len(m['files'])} files, {m['total_bytes'] / 1e6:.0f} MB")
 
 
 if __name__ == "__main__":
