@@ -7,9 +7,12 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
+import com.yusef.marvelshazam.data.Engine
+import kotlin.concurrent.thread
 
-/** Shows the shared web UI (assets/web) in a WebView. The page is served from the APK, never the network. */
+/** Shows the shared web UI (app/static, copied to assets/web) in a WebView. Served from the APK, never the network. */
 class MainActivity : Activity() {
+    private val bridge = Bridge()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -24,8 +27,14 @@ class MainActivity : Activity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 loader.shouldInterceptRequest(request.url)
         }
+        web.addJavascriptInterface(bridge, "Shazam")
         setContentView(web)
-        web.loadUrl("https://appassets.androidplatform.net/assets/web/index.html?native=" + Native.version())
+        web.loadUrl("https://appassets.androidplatform.net/assets/web/index.html" +
+            (intent.getStringExtra("text")?.let { "?text=" + android.net.Uri.encode(it) } ?: ""))
+        if (bridge.engine == null) thread(name = "engine-load") {
+            try { bridge.engine = Engine.load(applicationContext); bridge.stage = "ready" }
+            catch (t: Throwable) { bridge.error = t.message ?: t.toString() }
+        }
     }
 }
 

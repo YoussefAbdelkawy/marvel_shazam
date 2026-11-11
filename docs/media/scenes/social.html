@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;box-sizing:border-box} html,body{width:100%;height:100%;background:#f5f5f5;color:#2d3142;font-family:Geist,system-ui,sans-serif}
+.wrap{height:100%;display:flex;align-items:center;justify-content:space-between;gap:48px;padding:0 64px;border-bottom:6px solid #bf4520}
+h1{font-family:'Instrument Serif',serif;font-weight:400;font-size:104px;line-height:1;letter-spacing:-.01em}
+h1 em{color:#bf4520;font-style:italic}
+p.line{font-size:26px;color:#4f5d75;margin-top:18px;max-width:640px;line-height:1.35}
+.chips{display:flex;gap:12px;margin-top:30px;flex-wrap:wrap}
+.chip{font-family:'Geist Mono',monospace;font-size:17px;border:1.5px solid #2d3142;border-radius:999px;padding:8px 16px;white-space:nowrap}
+.chip b{color:#bf4520;font-weight:500}
+.mark{width:280px;height:280px;flex:none} .mark svg{width:100%;height:100%}
+.foot{position:absolute;right:64px;bottom:16px;font-size:12px;color:#5a6580}
+</style></head><body><div class="wrap"><div>
+<h1>Marvel <em>Shazam</em></h1>
+<p class="line">Hears a few seconds of dialogue and names the Marvel movie or episode. Fully offline: on a laptop or an Android phone.</p>
+<div class="chips"><span class="chip"><b>{{titles}}</b> titles</span><span class="chip"><b>{{noisy_top1}}</b> top-1</span><span class="chip"><b>{{rejected}}</b> non-Marvel rejected</span><span class="chip">no cloud · no LLM</span></div>
+</div><div class="mark"><svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <circle cx="100" cy="100" r="92" fill="none" stroke="#2d3142" stroke-opacity=".10" stroke-width="2"/>
+  <circle cx="100" cy="100" r="72" fill="none" stroke="#2d3142" stroke-opacity=".18" stroke-width="2"/>
+  <circle cx="100" cy="100" r="52" fill="none" stroke="#bf4520" stroke-opacity=".55" stroke-width="2.5"/>
+  <circle cx="100" cy="100" r="34" fill="#bf4520"/>
+  <g stroke="#f5f5f5" stroke-width="4.5" stroke-linecap="round">
+    <line x1="80" y1="94" x2="80" y2="106"/><line x1="90" y1="84" x2="90" y2="116"/>
+    <line x1="100" y1="78" x2="100" y2="122"/><line x1="110" y1="88" x2="110" y2="112"/>
+    <line x1="120" y1="95" x2="120" y2="105"/>
+  </g>
+</svg>
+</div></div>
+<div class="foot">Fan project. Not affiliated with or endorsed by Marvel or Disney.</div></body></html>

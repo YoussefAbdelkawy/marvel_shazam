@@ -60,8 +60,16 @@ android {
 
 dependencies {
     implementation(libs.androidx.webkit)
+    implementation(libs.onnxruntime.android)
     testImplementation(libs.junit)
     testImplementation(libs.json)          // real org.json: android.jar only has stubs
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
 }
+
+// The UI is the desktop page (app/static); copy it in so both apps always show the same thing.
+val copyWebUi by tasks.registering(Sync::class) {
+    from(rootProject.file("../app/static"))
+    into(file("src/main/assets/web"))
+}
+tasks.named("preBuild") { dependsOn(copyWebUi) }

@@ -17,6 +17,30 @@ Target for the phone configuration (run D): at least A - 0.02 = **0.884**. **Pas
 smallest configuration ships: int8 embedder + int8 vectors. The phone pipeline picks the same top-1 title
 as the desktop pipeline on 99.7 % of 300 dev queries.
 
+### Catalog v3 (2026-11-11): 31 mislabelled files removed
+
+41 files labelled *Spider-Man (1978)* were checked: episodes 1-26 were really *Your Friendly Neighborhood
+Spider-Man* and *Ultimate Spider-Man* (some exact copies), episodes 27-41 are the real Toei series and stay.
+Five *Daredevil (2015)* files were copies of *Daredevil: Born Again* episodes. All 31 moved to `subs_wrong/`
+(`missing_report.WRONG`; nothing deleted). Catalog: 1,201 files, 402,044 chunks.
+
+The frozen dev set still asks 44 queries whose answer is one of the removed files; they can no longer be
+answered. "Without the 44" leaves exactly those queries out of the same frozen set, so old and new runs compare.
+
+| run | catalog | SCORE (frozen dev) | SCORE without the 44 | noisy top-1 | false accepts |
+|---|---|---|---|---|---|
+| desktop, reranker (`config.json`) | v2 | 0.9192 | 0.9289 | 0.943 | 0.028 |
+| desktop, reranker (`config.json`) | **v3** | 0.9125 | **0.9357** | 0.950 | 0.028 |
+| phone D (int8, calibrated on the simulator) | v2 | 0.9050 | 0.9076 | 0.923 | 0.030 |
+| phone D | **v3** | 0.9067 | **0.9296** | 0.936 | 0.013 |
+
+## Kotlin engine parity (emulator, x86_64)
+
+`connectedParityAndroidTest` on the 500 golden queries from `mobile_sim.py` (catalog v3): top-1 500/500,
+top-3 500/500, match/no-match status 500/500, dense and BM25 top-10 identical for all 500, embedding worst
+difference 3e-8. JVM tests: WordPiece and `norm` equal the Python tokenizers on 2,000 strings; voting,
+features and calibrator equal on the 50 scoring cases. Speed on a real arm64 phone is still to be measured.
+
 ## Embedding model on the phone
 
 | variant | size | cosine vs PyTorch (500 dev queries, min / mean) |

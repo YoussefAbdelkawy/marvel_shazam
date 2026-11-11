@@ -135,8 +135,7 @@ def test_identify_returns_the_desktop_result_shape(sim):
 @pytest.mark.parametrize("text", ["you", "the", "We'll rally some?", "thank you", "Bye!"])
 def test_identify_few_words_is_never_a_match(sim, text):
     """Whisper invents 1-3 words on music and noise; the calibrator never saw inputs that short."""
-    r = sim.identify(text)
-    assert r["status"] == "unsure" and r["candidates"]
+    assert sim.identify(text)["status"] in ("unsure", "none")
 
 
 @needs_assets

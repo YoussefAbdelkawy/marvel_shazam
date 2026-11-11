@@ -35,7 +35,7 @@ android/.gradle/
 android/**/build/
 android/**/.cxx/
 android/app/src/main/assets/*
-!android/app/src/main/assets/web/
+# assets/web is copied from app/static at build time
 android/app/src/*/assets/golden/
 android/app/src/test/resources/golden/
 *.jks

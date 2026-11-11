@@ -2,7 +2,7 @@
 
 **Hold your laptop up to a Marvel movie or show and it tells you what you're watching.**
 
-It listens to 5â€“15 seconds of dialogue, transcribes it with Whisper, and searches about 1,200 Marvel
+It listens to 5–15 seconds of dialogue, transcribes it with Whisper, and searches about 1,200 Marvel
 movies and episodes (MCU, Netflix shows, the 1970s live-action series, and the X-Men and Spider-Man
 cartoons). It answers with the top 3 titles, or "no match" when what it heard isn't Marvel.
 Everything runs offline on a CPU, and no LLM is involved.
@@ -13,7 +13,7 @@ Everything runs offline on a CPU, and no LLM is involved.
 
 | | test split |
 |---|---|
-| Top-1 on Whisper-style noisy 10â€“40-word snippets | **92.6 %** |
+| Top-1 on Whisper-style noisy 10–40-word snippets | **92.6 %** |
 | Correct title in the top 5 | **99.3 %** |
 | Non-Marvel dialogue correctly rejected | **97.2 %** |
 
@@ -31,7 +31,7 @@ Everything runs offline on a CPU, and no LLM is involved.
 3. **Fusion and reranking.** Reciprocal Rank Fusion merges the two rankings, and the cross-encoder
    `bge-reranker-base` rescores the top 20.
 4. **Vote and decide.** The best chunks vote for their title. A logistic-regression calibrator turns
-   13 features (vote margin, bigram overlap, BM25 score per word, similarity z-score, query length, â€¦)
+   13 features (vote margin, bigram overlap, BM25 score per word, similarity z-score, query length, …)
    into P(top answer is right). Below a threshold tuned for each query length, the answer is "no match".
 5. **Keep listening.** If it isn't sure after 2 windows, it listens to a 3rd window before answering.
 
@@ -39,7 +39,7 @@ It's retrieval only. Nothing is generated, so it can't invent a title.
 
 ## Results
 
-`SCORE = top-1 on noisy Marvel queries âˆ’ 0.5 Ã— false-accept rate on non-Marvel lines.`
+`SCORE = top-1 on noisy Marvel queries − 0.5 × false-accept rate on non-Marvel lines.`
 Every change below had to raise SCORE on the dev split to be kept. The test split was locked
 until the end.
 
@@ -49,15 +49,15 @@ until the end.
 
 | step | dev SCORE | noisy top-1 | clean top-1 | top-5 | non-Marvel rejected | kept |
 |---|---|---|---|---|---|---|
-| 0. Baseline: 60-word chunks, plain voting, no threshold | âˆ’0.033 | 0.467 | 0.561 | 0.722 | 0.000 | â€“ |
-| 2. Multi-scale chunks (30 + 60 words) | 0.138 | 0.638 | 0.754 | 0.859 | 0.000 | âœ“ |
-| 3. Sharpened voting exp(sim/T) + threshold | 0.620 | 0.658 | 0.809 | 0.861 | 0.925 | âœ“ |
-| 3+. Calibrated confidence + per-length thresholds | 0.700 | 0.704 | 0.859 | 0.861 | 0.992 | âœ“ |
-| â€“ Drop 44 wrong-show subtitle files | 0.649 | 0.659 | 0.798 | 0.805 | 0.980 | âœ— |
-| â€“ Non-Marvel "background" index as a feature | 0.701 | 0.706 | 0.859 | 0.861 | 0.990 | âœ— |
-| 4. Hybrid BM25 + dense (RRF) | 0.891 | 0.902 | 0.962 | 0.990 | 0.977 | âœ“ |
-| 6. Fine-tuned embedder (background hard negatives) | 0.926 | 0.934 | 0.982 | 0.991 | 0.983 | âœ“ |
-| 5. Cross-encoder reranker on top of 6 | 0.938 | 0.948 | 0.987 | 0.994 | 0.980 | âœ“ |
+| 0. Baseline: 60-word chunks, plain voting, no threshold | −0.033 | 0.467 | 0.561 | 0.722 | 0.000 | – |
+| 2. Multi-scale chunks (30 + 60 words) | 0.138 | 0.638 | 0.754 | 0.859 | 0.000 | ✓ |
+| 3. Sharpened voting exp(sim/T) + threshold | 0.620 | 0.658 | 0.809 | 0.861 | 0.925 | ✓ |
+| 3+. Calibrated confidence + per-length thresholds | 0.700 | 0.704 | 0.859 | 0.861 | 0.992 | ✓ |
+| – Drop 44 wrong-show subtitle files | 0.649 | 0.659 | 0.798 | 0.805 | 0.980 | ✗ |
+| – Non-Marvel "background" index as a feature | 0.701 | 0.706 | 0.859 | 0.861 | 0.990 | ✗ |
+| 4. Hybrid BM25 + dense (RRF) | 0.891 | 0.902 | 0.962 | 0.990 | 0.977 | ✓ |
+| 6. Fine-tuned embedder (background hard negatives) | 0.926 | 0.934 | 0.982 | 0.991 | 0.983 | ✓ |
+| 5. Cross-encoder reranker on top of 6 | 0.938 | 0.948 | 0.987 | 0.994 | 0.980 | ✓ |
 | **Final config on TEST (run once)** | **0.936** | **0.948** | **0.987** | **0.994** | **0.977** | |
 
 ### v2: bigger catalog (1,235 subtitle files, 411k chunks)
@@ -120,7 +120,7 @@ python app.py             # native window
 python app.py --browser   # or in your browser
 ```
 
-**Adding a franchise:** everything is driven by `config.json` â†’ `sources`. `fetch_harry_potter.py`
+**Adding a franchise:** everything is driven by `config.json` → `sources`. `fetch_harry_potter.py`
 downloads the 8 Harry Potter films into `subs_harry_potter/`. Add
 `{"franchise": "harry_potter", "folder": "subs_harry_potter"}` to `sources` and rebuild. Only new
 chunks get embedded.
@@ -129,7 +129,7 @@ chunks get embedded.
 
 | file | what it does |
 |---|---|
-| `build_index.py` | clean subtitles â†’ chunk â†’ embed â†’ FAISS + BM25; the `Searcher` used everywhere |
+| `build_index.py` | clean subtitles → chunk → embed → FAISS + BM25; the `Searcher` used everywhere |
 | `prepare_eval.py` | builds the frozen dev/test benchmark (run once) |
 | `evaluate.py`, `evaluate_stream.py` | frozen evaluator; keep-listening policy benchmark |
 | `tune.py` | voting temperature, calibrator, per-length thresholds (dev only) |
@@ -137,7 +137,7 @@ chunks get embedded.
 | `build_background.py` | non-Marvel background index (hard negatives) |
 | `app.py`, `app/static/` | desktop app: mic, Whisper, shield UI |
 | `fetch_missing.py`, `subtitle_providers.py` | resumable subtitle downloader (Wyzie, SubDL, OpenSubtitles) |
-| `data_check.py`, `missing_report.py` | data-quality reports â†’ `DATA_CHECK.md`, `MISSING.md` |
+| `data_check.py`, `missing_report.py` | data-quality reports → `DATA_CHECK.md`, `MISSING.md` |
 | `docs/ANDROID_SPEC.md` | plan for an offline Android port |
 
 ## Roadmap
@@ -151,6 +151,6 @@ chunks get embedded.
 
 ## Credits
 
-Whisper (OpenAI) via faster-whisper Â· bge-small-en-v1.5 and bge-reranker-base (BAAI) Â·
-Cornell Movie-Dialogs corpus Â· sedthh/tv_dialogue Â· subtitle metadata from TVmaze and Wikidata.
+Whisper (OpenAI) via faster-whisper · bge-small-en-v1.5 and bge-reranker-base (BAAI) ·
+Cornell Movie-Dialogs corpus · sedthh/tv_dialogue · subtitle metadata from TVmaze and Wikidata.
 Built by [Youssef Abdelkawy](https://github.com/YoussefAbdelkawy).

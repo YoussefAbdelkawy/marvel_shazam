@@ -16,10 +16,17 @@ class Assets(private val ctx: Context) {
         val files = JSONObject(manifest).getJSONObject("files")
         for (path in files.keys()) {
             val want = files.getJSONObject(path).getLong("size")
-            val got = try { ctx.assets.openFd(path).use { it.length } } catch (e: Exception) { -1L }
-            if (got != want) return "missing or wrong size: $path"
+            if (size(path) != want) return "missing or wrong size: $path"
         }
         return null
+    }
+
+    /** Uncompressed assets report their size directly; compressed ones (json, txt) are counted. -1 = missing. */
+    private fun size(path: String): Long = try {
+        ctx.assets.openFd(path).use { it.length }
+    } catch (e: java.io.FileNotFoundException) {
+        try { ctx.assets.open(path).use { s -> val b = ByteArray(1 shl 16); var n = 0L; while (true) { val r = s.read(b); if (r < 0) break; n += r }; n } }
+        catch (e: java.io.IOException) { -1L }
     }
 
     /** Read-only, little-endian view of an uncompressed asset, memory-mapped from the APK. */
@@ -42,8 +49,7 @@ class Assets(private val ctx: Context) {
     /** A real file for native code (whisper.cpp) that cannot read from the APK; reused if the size matches. */
     fun copyOut(path: String): File {
         val out = File(ctx.noBackupFilesDir, path)
-        val size = try { ctx.assets.openFd(path).use { it.length } } catch (e: Exception) { -1L }
-        if (out.exists() && out.length() == size) return out
+        if (out.exists() && out.length() == size(path)) return out
         out.parentFile!!.mkdirs()
         val tmp = File(out.path + ".part")
         ctx.assets.open(path).use { inp -> tmp.outputStream().use { inp.copyTo(it, 1 shl 20) } }
