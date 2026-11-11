@@ -1,4 +1,4 @@
-# Marvel Shazam
+<p align="center"><img src="docs/media/banner.png" width="100%" alt="Marvel Shazam: hears a few seconds of dialogue and names the Marvel movie or episode"></p>
 
 **Hold your laptop up to a Marvel movie or show and it tells you what you're watching.**
 
@@ -7,9 +7,7 @@ movies and episodes (MCU, Netflix shows, the 1970s live-action series, and the X
 cartoons). It answers with the top 3 titles, or "no match" when what it heard isn't Marvel.
 Everything runs offline on a CPU, and no LLM is involved.
 
-<!-- DEMO GIF: record ~15 s of the desktop app identifying a clip, save as docs/demo.gif, then uncomment:
-![Demo: the app identifying a clip live](docs/demo.gif)
--->
+<p align="center"><img src="docs/media/phone-demo.gif" width="300" alt="The Android app: a line of dialogue is typed and the app answers Doctor Strange (2016)"></p>
 
 | | test split |
 |---|---|
@@ -18,6 +16,19 @@ Everything runs offline on a CPU, and no LLM is involved.
 | Non-Marvel dialogue correctly rejected | **97.2 %** |
 
 *Current catalog of 1,235 subtitle files, test split run once. See [Results](#results) for the full table.*
+
+---
+
+## On Android
+
+The same search runs fully offline in an Android app (`android/`): the ONNX embedder, int8 vectors and
+BM25 index ship inside the APK, and on 500 test queries the Kotlin engine gives exactly the answers of the
+Python version. Screenshots from the emulator:
+
+<p align="center"><img src="docs/media/phones.png" width="100%" alt="Three app screens: Doctor Strange at 99 %, Luke Cage season 1 episode 13 at 99 %, and a non-Marvel line shown as not sure"></p>
+
+Typing a line works today; listening through the microphone needs whisper.cpp, which is not in the app yet.
+Details: [RESULTS_MOBILE.md](RESULTS_MOBILE.md).
 
 ---
 

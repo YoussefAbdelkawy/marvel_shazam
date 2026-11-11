@@ -28,6 +28,7 @@ class MainActivity : Activity() {
                 loader.shouldInterceptRequest(request.url)
         }
         web.addJavascriptInterface(bridge, "Shazam")
+        web.setBackgroundColor(0xFF0B1020.toInt())                   // page background: no white flash behind the bars
         setContentView(web)
         web.loadUrl("https://appassets.androidplatform.net/assets/web/index.html" +
             (intent.getStringExtra("text")?.let { "?text=" + android.net.Uri.encode(it) } ?: ""))
