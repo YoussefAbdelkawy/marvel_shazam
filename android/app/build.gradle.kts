@@ -61,6 +61,7 @@ android {
 dependencies {
     implementation(libs.androidx.webkit)
     testImplementation(libs.junit)
+    testImplementation(libs.json)          // real org.json: android.jar only has stubs
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
 }

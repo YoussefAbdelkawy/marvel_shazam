@@ -43,6 +43,11 @@ WRONG = {
     "tv__cloak_dagger_2018__s02e12": "All the Queen's Men (BET+)",
     "tv__legion_2017__s03e10": "Supergirl (Legion of Super-Heroes episode)",
     "tv__the_gifted_2017__s01e13": "Urusei Yatsura (anime) - a real episode, re-download it",
+    # found by 8-word-shingle overlap between titles (2026-11-11); e27-e41 are the real Toei series
+    **{f"tv__spider_man_1978__s01e{e:02d}": "Your Friendly Neighborhood / Ultimate Spider-Man"
+       for e in range(1, 27)},
+    **{f"tv__daredevil_2015__{x}": "copy of the same Daredevil: Born Again episode"
+       for x in ("s01e04", "s01e06", "s02e01", "s02e06", "s02e07")},
 }
 # Marvel titles never searched for by Fetch.py (from memory, not from an API: please verify)
 NEW_TITLES = [  # (group, kind, title, year)
