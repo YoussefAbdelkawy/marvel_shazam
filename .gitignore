@@ -28,3 +28,17 @@ app/test_audio/
 
 # --- local copies ---
 RESULTS_v1.md
+
+# --- Android ---
+android/local.properties
+android/.gradle/
+android/**/build/
+android/**/.cxx/
+android/app/src/main/assets/*
+# assets/web is copied from app/static at build time
+android/app/src/*/assets/golden/
+android/app/src/test/resources/golden/
+*.jks
+.superpowers/
+keystore.properties
+android/.kotlin/

@@ -1,0 +1,118 @@
+{
+  "sources": [
+    {
+      "franchise": "marvel",
+      "folder": "subs"
+    }
+  ],
+  "model": "models/bge-small-marvel-ft-v2",
+  "scales": [
+    [
+      30,
+      15
+    ],
+    [
+      60,
+      30
+    ]
+  ],
+  "min_chunk_words": 12,
+  "recap_window_words": 400,
+  "recap_min_sentence_words": 4,
+  "shingle_words": 5,
+  "flat_index_max": 1000000,
+  "embed_batch_size": 64,
+  "work_dir": "index_data",
+  "titles_csv": "titles.csv",
+  "search": {
+    "k": 20,
+    "scoring": "exp",
+    "temperature": 0.005,
+    "confidence": "calibrated",
+    "threshold": 0.2668954848362498,
+    "hybrid": true,
+    "dense_depth": 50,
+    "bm25_depth": 50,
+    "rrf_k": 60,
+    "bm25_k1": 1.5,
+    "bm25_b": 0.75,
+    "bm25_epsilon": 0.25,
+    "rerank": false,
+    "rerank_model": "BAAI/bge-reranker-base",
+    "rerank_depth": 20,
+    "rerank_max_length": 128,
+    "background": false,
+    "calibrator": {
+      "features": [
+        "bm25_per_word",
+        "len_mid",
+        "len_short",
+        "log_words",
+        "margin",
+        "n_titles",
+        "overlap2",
+        "share",
+        "sim_gap",
+        "sim_z",
+        "top_score",
+        "top_sim"
+      ],
+      "mean": [
+        3.27675980831301,
+        0.33541666666666664,
+        0.33166666666666667,
+        2.8980709346876785,
+        0.5241693616446698,
+        0.6384166666666654,
+        0.5967464207734624,
+        0.64385448147908,
+        0.27591408962694325,
+        4.708708818372983,
+        0.031050079099737542,
+        0.6182800642773509
+      ],
+      "scale": [
+        1.19557157038447,
+        0.4721359204012698,
+        0.4708119474169172,
+        0.603792154335181,
+        0.3000617377218851,
+        0.15618229744304085,
+        0.3525488826861483,
+        0.23969840910161094,
+        0.19117280148081936,
+        2.680077895017168,
+        0.0038613225540221714,
+        0.1995018527039201
+      ],
+      "coef": [
+        0.631555624233811,
+        -1.2142457674656684,
+        -1.6548312931297984,
+        -1.4951263983098262,
+        1.8451027815798327,
+        0.03644077404961496,
+        2.2517385913242167,
+        -1.0226565812977009,
+        -0.16210339801210333,
+        0.6902631688162306,
+        1.297750470378425,
+        0.12350894934996662
+      ],
+      "intercept": 1.2475175681613242
+    },
+    "threshold_by_length": {
+      "short": 0.3264314226918368,
+      "mid": 0.2475297498833876,
+      "long": 0.23433832676749256
+    }
+  },
+  "policy": {
+    "window_s": 5.0,
+    "max_windows": 3,
+    "decide_at": 2,
+    "early_accept": null,
+    "none_below": 0.05,
+    "min_words": 5
+  }
+}

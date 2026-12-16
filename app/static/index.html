@@ -173,10 +173,27 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 const pct = x => Math.min(99, Math.round(x * 100));          // never claim 100%
 const pctLabel = x => x < 0.005 ? "<1%" : pct(x) + "%";
 
+// Same page on desktop (FastAPI) and Android (window.Shazam bridge, JSON strings, synchronous).
+const post = (u, body) => fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+const later = f => new Promise(r => setTimeout(() => r(JSON.parse(f())), 30));   // let "Thinking…" paint first
+const Api = window.Shazam ? {
+  status: () => later(() => Shazam.status()),
+  listen: () => later(() => Shazam.listen()),
+  session: id => later(() => Shazam.session(id)),
+  cancel: id => later(() => Shazam.cancel(id)),
+  identifyText: text => later(() => Shazam.identifyText(text)),
+} : {
+  status: async () => (await fetch("/api/status")).json(),
+  listen: async () => { const r = await post("/api/listen"); return r.ok ? r.json() : { error: "not ready" }; },
+  session: async id => (await fetch("/api/session/" + id)).json(),
+  cancel: id => post("/api/session/" + id + "/cancel"),
+  identifyText: async text => (await post("/api/identify_text", { text })).json(),
+};
+
 async function waitReady() {
   for (;;) {
     try {
-      const s = await (await fetch("/api/status")).json();
+      const s = await Api.status();
       if (s.ready) break;
       status.textContent = s.error ? "Couldn't start: " + s.error : capital(s.stage) + "…";
     } catch (e) { status.textContent = "Starting server…"; }
@@ -196,15 +213,15 @@ async function start() {
   setMode("listening"); setDots(0);
   status.textContent = "Listening…";
   heard.classList.remove("show");
-  const r = await fetch("/api/listen", { method: "POST" });
-  if (!r.ok) { setMode("idle"); status.textContent = "Not ready yet"; return; }
-  session = await r.json(); maxWindows = session.max_windows;
+  const s = await Api.listen();
+  if (s.error) { setMode("idle"); status.textContent = s.error === "not ready" ? "Not ready yet" : s.error; return; }
+  session = s; maxWindows = session.max_windows;
   poll = setInterval(tick, 160);
 }
 
 async function tick() {
   if (!session) return;
-  const s = await (await fetch("/api/session/" + session.id)).json();
+  const s = await Api.session(session.id);
   document.documentElement.style.setProperty("--level", Math.min(1, s.level * 12).toFixed(2));
   setDots(s.window + (s.state === "listening" ? 1 : 0));
   if (s.transcript) { heard.textContent = "“" + s.transcript + "”"; heard.classList.add("show"); }
@@ -221,14 +238,13 @@ async function tick() {
 }
 function stop() { clearInterval(poll); poll = null; session = null; }
 async function cancel() {
-  if (session) await fetch("/api/session/" + session.id + "/cancel", { method: "POST" });
+  if (session) await Api.cancel(session.id);
   stop(); setMode("idle"); status.textContent = "Tap the shield to identify"; heard.classList.remove("show");
 }
 
 async function identifyText(text) {
   clearResults(); setMode("thinking"); status.textContent = "Thinking…";
-  const r = await fetch("/api/identify_text", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
-  show(await r.json());
+  show(await Api.identifyText(text));
 }
 
 function clearResults() { body.classList.remove("has-result"); results.innerHTML = ""; }
@@ -271,7 +287,7 @@ function show(res) {
           <b data-count="${pct(top.confidence)}">0%</b>
         </div>
       </div>
-      <p class="quote">“${esc(top.quote)}”</p>
+      ${top.quote ? `<p class="quote">“${esc(top.quote)}”</p>` : ""}
       <div class="timeline"><span>Start</span><div class="track"><span class="dot" style="left:${(top.position * 100).toFixed(1)}%"></span></div><span>~${pct(top.position)}% ${where}</span></div>
     </article>
     ${rest.length ? `<div class="also reveal">${unsure ? "Or maybe" : "Also possible"}</div>` : ""}
