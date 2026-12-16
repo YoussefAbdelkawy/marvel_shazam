@@ -8,7 +8,7 @@ Output goes to android/app/src/main/assets/ (git-ignored: it contains subtitle t
 mobile_sim.py reads exactly these files, so the accuracy measured in Python is the accuracy
 of what the phone gets. All multi-byte numbers are little-endian. See docs/ANDROID_SPEC.md.
 """
-import argparse, json, time
+import argparse, json, sys, time
 from pathlib import Path
 
 import numpy as np
@@ -256,7 +256,7 @@ def write_search_config(cfg, out_dir, n_chunks):
     return sc
 
 
-DEV_ONLY = {"model.fp32.onnx"}          # kept for tests / run B; build.gradle.kts keeps it out of the APK
+DEV_ONLY = {"model.fp32.onnx", "text.bin", "text_index.bin"}          # kept for tests / run B; build.gradle.kts keeps it out of the APK
 
 
 def write_manifest(out_dir, n_chunks, max_bytes=430_000_000):
@@ -430,6 +430,9 @@ def main():
             (jvm / f).write_bytes((parity / f).read_bytes())
         print(f"golden: {info}")
     if "manifest" in steps:
+        sys.path.insert(0, str(ROOT / "tools"))
+        from export_bigrams import write as write_bigrams, texts_from_assets
+        write_bigrams(texts_from_assets(out / "chunks"), out / "chunks")   # what the APK ships instead of text
         m = write_manifest(out, len(df))
         print(f"manifest: {len(m['files'])} files, {m['total_bytes'] / 1e6:.0f} MB")
 

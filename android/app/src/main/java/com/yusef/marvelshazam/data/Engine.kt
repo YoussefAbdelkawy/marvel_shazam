@@ -22,7 +22,7 @@ object Engine {
             Embedder(a.map("embed/model.int8.onnx"), tok),
             DenseIndex(a.map("dense/vectors.i8"), scales, cfg.nChunks, cfg.dim),
             Bm25Index(a.text("bm25/vocab.json"), a.map("bm25/offsets.u32"), a.map("bm25/postings.bin"), cfg.nChunks),
-            ChunkStore(a.map("chunks/meta.bin"), a.text("chunks/labels.json"), a.map("chunks/text.bin"), a.map("chunks/text_index.bin")),
+            ChunkStore(a.map("chunks/meta.bin"), a.text("chunks/labels.json"), a.map("chunks/bigrams.i32"), a.map("chunks/bigram_offsets.u32")),
         )
     }
 }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 108dp adaptive icon, safe zone = central 66dp. Rings + sound bars: "listening". -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#C8202F" android:pathData="M54,22a32,32 0,1 1,0 64a32,32 0,1 1,0 -64z"/>
+    <path android:fillColor="#F3F4F7" android:pathData="M54,28a26,26 0,1 1,0 52a26,26 0,1 1,0 -52z"/>
+    <path android:fillColor="#C8202F" android:pathData="M54,33a21,21 0,1 1,0 42a21,21 0,1 1,0 -42z"/>
+    <path android:fillColor="#1F3A8A" android:pathData="M54,38a16,16 0,1 1,0 32a16,16 0,1 1,0 -32z"/>
+    <path android:fillColor="#F3F4F7" android:pathData="M44.5,50h3v8h-3z M49.5,45h3v18h-3z M54.5,47h3v14h-3z M59.5,51h3v6h-3z"/>
+</vector>

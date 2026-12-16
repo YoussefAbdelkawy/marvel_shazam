@@ -27,7 +27,7 @@ object Scoring {
     /** build_index.Searcher.decide for one query's 20 fused candidates. */
     fun decide(
         query: String, ids: IntArray, scores: DoubleArray, sims: DoubleArray,
-        labelOf: (Int) -> Int, weightOf: (Int) -> Double, chunkText: (Int) -> String,
+        labelOf: (Int) -> Int, weightOf: (Int) -> Double, chunkBigrams: (Int) -> IntArray,
         denseMean: Double, denseStd: Double, bm25Top: Double, cfg: SearchConfig,
     ): Decision {
         if (ids.isEmpty()) return Decision(null, emptyList(), emptyMap(), emptyMap(), Double.NEGATIVE_INFINITY)
@@ -47,7 +47,7 @@ object Scoring {
         val total = votes.values.sum()
         val first = ranking[0].first
         val qw = Norm.tokens(query)
-        val qb = bigrams(qw)
+        val qb = bigramHashes(qw)
         val bucket = cfg.bucket(qw.size)
         val f = linkedMapOf(
             "share" to (if (total > 0) ranking[0].second / total else 0.0),
@@ -57,7 +57,7 @@ object Scoring {
             "top_sim" to bestSim.getValue(first),
             "sim_gap" to bestSim.getValue(first) - denseMean,
             "sim_z" to (bestSim.getValue(first) - denseMean) / (denseStd + 1e-6),
-            "overlap2" to (qb intersect bigrams(Norm.tokens(chunkText(best.getValue(first).second)))).size.toDouble() / max(qb.size, 1),
+            "overlap2" to chunkBigrams(best.getValue(first).second).let { cb -> qb.count { java.util.Arrays.binarySearch(cb, it) >= 0 } }.toDouble() / max(qb.size, 1),
             "log_words" to ln(max(qw.size, 1).toDouble()),
             "len_short" to (if (bucket == "short") 1.0 else 0.0),
             "len_mid" to (if (bucket == "mid") 1.0 else 0.0),
@@ -75,6 +75,16 @@ object Scoring {
     }
 
     private fun bigrams(w: List<String>): Set<Pair<String, String>> = w.zipWithNext().toSet()
+
+    /** 32-bit FNV-1a of "a b" (UTF-8), as tools/export_bigrams.pair_hash. */
+    fun pairHash(a: String, b: String): Int {
+        var h = 0x811C9DC5.toInt()
+        for (c in "$a $b".toByteArray(Charsets.UTF_8)) { h = h xor (c.toInt() and 0xff); h *= 16777619 }
+        return h
+    }
+
+    /** Sorted unique hashes of the word pairs in [w]. */
+    fun bigramHashes(w: List<String>): IntArray = w.zipWithNext { a, b -> pairHash(a, b) }.distinct().sorted().toIntArray()
 
     /** app.quote_around: the part of the chunk where the heard words are. */
     fun quoteAround(chunk: String, heard: String, words: Int = 26): String {

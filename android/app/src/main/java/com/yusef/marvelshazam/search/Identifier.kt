@@ -22,7 +22,7 @@ class Identifier(
         val (fid, fscore) = Scoring.rrf(d.ids.copyOf(minOf(cfg.denseDepth, d.ids.size)), b.ids, cfg.rrfK, cfg.k)
         val sims = DoubleArray(fid.size) { ds[fid[it]].toDouble() }
         val (mean, std) = dense.stats(d)
-        val dec = Scoring.decide(query, fid, fscore, sims, chunks::labelId, chunks::voteWeight, chunks::text,
+        val dec = Scoring.decide(query, fid, fscore, sims, chunks::labelId, chunks::voteWeight, chunks::bigrams,
             mean, std, if (b.ids.isNotEmpty()) b.scores[0].toDouble() else 0.0, cfg)
         return Trace(q, d, b, fid, fscore, sims, dec)
     }
@@ -41,7 +41,7 @@ class Identifier(
             val cid = dec.best.getValue(lab).second
             val info = JSONObject(chunks.label(lab).toString())
             info.put("confidence", round4(p * vote / first))
-                .put("quote", Scoring.quoteAround(chunks.text(cid), text))
+                .put("quote", "")                      // no subtitle text in the APK; the UI shows what it heard
                 .put("position", round4(chunks.position(cid)))
             cands.put(info)
         }

@@ -40,3 +40,5 @@ android/app/src/*/assets/golden/
 android/app/src/test/resources/golden/
 *.jks
 .superpowers/
+keystore.properties
+android/.kotlin/

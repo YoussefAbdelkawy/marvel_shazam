@@ -24,7 +24,7 @@ class ScoringTest {
         return Scoring.decide(o.getString("query"), fid, fscore, sims,
             labelOf = { chunks.getJSONObject(it.toString()).getInt("label") },
             weightOf = { chunks.getJSONObject(it.toString()).getDouble("w") },
-            chunkText = { chunks.getJSONObject(it.toString()).getString("text") },
+            chunkBigrams = { Scoring.bigramHashes(Norm.tokens(chunks.getJSONObject(it.toString()).getString("text"))) },
             denseMean = o.getDouble("dense_mean"), denseStd = o.getDouble("dense_std"),
             bm25Top = o.getDouble("bm25_top"), cfg = cfg)
     }
@@ -50,15 +50,22 @@ class ScoringTest {
     }
 
     @Test fun emptyCandidatesIsNoMatch() {
-        val d = Scoring.decide("", IntArray(0), DoubleArray(0), DoubleArray(0), { 0 }, { 1.0 }, { "" }, 0.0, 0.0, 0.0, cfg)
+        val d = Scoring.decide("", IntArray(0), DoubleArray(0), DoubleArray(0), { 0 }, { 1.0 }, { IntArray(0) }, 0.0, 0.0, 0.0, cfg)
         assertNull(d.answer)
         assertTrue(d.ranking.isEmpty())
     }
 
     @Test fun oneWordQueryHasZeroOverlap() {
         val d = Scoring.decide("avengers", intArrayOf(5, 9), doubleArrayOf(0.03, 0.02), doubleArrayOf(0.6, 0.5),
-            { it }, { 1.0 }, { "avengers assemble now" }, 0.3, 0.05, 2.0, cfg)
+            { it }, { 1.0 }, { Scoring.bigramHashes(Norm.tokens("avengers assemble now")) }, 0.3, 0.05, 2.0, cfg)
         assertEquals(0.0, d.features.getValue("overlap2"), 0.0)
         assertTrue(d.features.values.all { it.isFinite() })
+    }
+
+    @Test fun pairHashMatchesPython() {
+        assertEquals(-600951186, Scoring.pairHash("i", "am"))
+        assertEquals(335756731, Scoring.pairHash("don't", "feel"))
+        assertEquals(listOf(-600951186, -466814705, 287579356, 1844109699),
+            Scoring.bigramHashes(Norm.tokens("I am Iron Man. I am iron man!")).toList())
     }
 }

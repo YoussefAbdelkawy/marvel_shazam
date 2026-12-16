@@ -287,7 +287,7 @@ function show(res) {
           <b data-count="${pct(top.confidence)}">0%</b>
         </div>
       </div>
-      <p class="quote">“${esc(top.quote)}”</p>
+      ${top.quote ? `<p class="quote">“${esc(top.quote)}”</p>` : ""}
       <div class="timeline"><span>Start</span><div class="track"><span class="dot" style="left:${(top.position * 100).toFixed(1)}%"></span></div><span>~${pct(top.position)}% ${where}</span></div>
     </article>
     ${rest.length ? `<div class="also reveal">${unsure ? "Or maybe" : "Also possible"}</div>` : ""}

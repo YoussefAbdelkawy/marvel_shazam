@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -12,13 +14,25 @@ android {
         applicationId = "com.yusef.marvelshazam"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
             cmake {
                 cppFlags += "-std=c++17"
             }
+        }
+    }
+
+    // Release signing: android/keystore.properties (git-ignored) -> storeFile, storePassword, keyAlias, keyPassword
+    val ks = rootProject.file("keystore.properties")
+    signingConfigs {
+        if (ks.exists()) create("release") {
+            val p = Properties().apply { ks.inputStream().use { load(it) } }
+            storeFile = rootProject.file(p.getProperty("storeFile"))
+            storePassword = p.getProperty("storePassword")
+            keyAlias = p.getProperty("keyAlias")
+            keyPassword = p.getProperty("keyPassword")
         }
     }
 
@@ -28,8 +42,12 @@ android {
         }
         release {
             isMinifyEnabled = true
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            ndk { abiFilters += listOf("arm64-v8a") }
+            ndk {
+                abiFilters += listOf("arm64-v8a")
+                if (project.hasProperty("withX86")) abiFilters += listOf("x86_64")   // -PwithX86: test the release build on the emulator
+            }
         }
         create("parity") {                                         // debug + golden files + device tests
             initWith(getByName("debug"))
@@ -47,9 +65,10 @@ android {
 
     // Large index/model files are memory-mapped straight from the APK, so they must not be compressed.
     androidResources {
-        noCompress += listOf("i8", "bin", "f32", "u32", "onnx")
-        // dev-only: the unquantised embedder stays on disk for tests, never in the APK
-        ignoreAssetsPatterns += listOf("!model.fp32.onnx")
+        noCompress += listOf("i8", "i32", "bin", "f32", "u32", "onnx")
+        // dev-only, never in the APK: the unquantised embedder, and the subtitle text (copyrighted;
+        // the phone uses hashed word pairs instead, see tools/export_bigrams.py)
+        ignoreAssetsPatterns += listOf("!model.fp32.onnx", "!text.bin", "!text_index.bin")
     }
 
     compileOptions {

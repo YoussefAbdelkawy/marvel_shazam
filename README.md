@@ -21,14 +21,28 @@ Everything runs offline on a CPU, and no LLM is involved.
 
 ## On Android
 
-The same search runs fully offline in an Android app (`android/`): the ONNX embedder, int8 vectors and
-BM25 index ship inside the APK, and on 500 test queries the Kotlin engine gives exactly the answers of the
-Python version. Screenshots from the emulator:
+**[Download the APK from Releases](https://github.com/YoussefAbdelkawy/marvel_shazam/releases/latest)**
+(Android 9+, 64-bit ARM phone, about 450 MB, fully offline, no internet permission).
 
-<p align="center"><img src="docs/media/phones.png" width="100%" alt="Three app screens: Doctor Strange at 99 %, Luke Cage season 1 episode 13 at 99 %, and a non-Marvel line shown as not sure"></p>
+Tap the shield, hold the phone near the TV, and it listens in 5-second windows: whisper.cpp (`base.en`)
+transcribes on the phone, and the same search runs in Kotlin with the int8 ONNX embedder, int8 vectors and
+the BM25 index inside the APK. On 500 test queries the Kotlin engine gives exactly the answers of the
+Python version. You can also type a line instead.
 
-Typing a line works today; listening through the microphone needs whisper.cpp, which is not in the app yet.
-Details: [RESULTS_MOBILE.md](RESULTS_MOBILE.md).
+<p align="center"><img src="docs/media/promo/01_hero_1600x900.png" width="100%" alt="Three phones running the app: the start screen, Doctor Strange identified at 96 %, and Luke Cage season 1 episode 13 at 99 %"></p>
+<p align="center"><img src="docs/media/promo/04_limits_1600x900.png" width="100%" alt="The app needs a few seconds of dialogue; with only music it answers that it did not catch any dialogue"></p>
+
+**Limits right now**
+
+- It identifies titles from **dialogue**. It doesn't recognise the soundtrack, so it needs a few seconds of
+  people talking; music-only or loud action scenes usually come back "not sure". Soundtrack matching is on
+  the roadmap.
+- Marvel only for now; other franchises are planned (the index is built so a franchise is just another folder).
+- The APK doesn't contain the subtitle text itself, only hashed word pairs for scoring, so the phone shows the
+  line it heard rather than a subtitle quote.
+
+Details: [RESULTS_MOBILE.md](RESULTS_MOBILE.md). Build it yourself: `python export_android.py`, then
+`cd android && ./gradlew assembleRelease` (signing keys go in `android/keystore.properties`, which is git-ignored).
 
 ---
 
